@@ -1,0 +1,34 @@
+---
+- name: Подготовка edge и копирование проекта
+  hosts: edge
+  vars_files:
+    - edge/group_vars/all.yml
+
+  tasks:
+    - name: Обновление пакетов
+      become: true
+      ansible.builtin.apt:
+        upgrade: safe
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Установка Ansible
+      become: true
+      ansible.builtin.apt:
+        name:
+          - ansible-core
+          - ca-certificates
+        state: present
+
+    - name: Создание директории проекта
+      ansible.builtin.file:
+        path: "{{ edge_project_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Копирование файлов проекта
+      ansible.builtin.copy:
+        src: edge/
+        dest: "{{ edge_project_dir }}/"
+        mode: preserve
+        directory_mode: "0755"

@@ -1,0 +1,23 @@
+spark.master                              yarn
+spark.submit.deployMode                    client
+spark.driver.host                         {{ namenode_ip }}
+spark.driver.bindAddress                  {{ namenode_ip }}
+spark.driver.memory                       512m
+spark.executor.instances                  1
+spark.executor.cores                      1
+spark.executor.memory                     1g
+spark.executor.memoryOverhead             384m
+spark.dynamicAllocation.enabled           false
+spark.yarn.am.memory                      1g
+spark.yarn.am.memoryOverhead              384m
+spark.yarn.am.cores                       1
+spark.yarn.appMasterEnv.JAVA_HOME          {{ spark_java_home }}
+spark.executorEnv.JAVA_HOME                {{ spark_java_home }}
+spark.pyspark.python                      /usr/bin/python3
+spark.sql.catalogImplementation           hive
+spark.sql.hive.metastore.version           {{ hive_version }}
+spark.sql.hive.metastore.jars              maven
+spark.sql.warehouse.dir                    {{ spark_fs }}{{ hive_warehouse }}
+spark.sql.shuffle.partitions               2
+spark.sql.sources.partitionColumnTypeInference.enabled false
+spark.jars.ivy                            {{ spark_base }}/ivy
