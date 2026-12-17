@@ -1,0 +1,27 @@
+---
+- name: Передать проект на edge и выполнить только текущий этап
+  hosts: edge
+  gather_facts: false
+  vars:
+    root_dir: "/home/team/{{ project }}"
+  tasks:
+    - name: Создать каталог
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Распаковать плейбуки и общий inventory
+      ansible.builtin.unarchive:
+        src: "{{ archive }}"
+        dest: "{{ root_dir }}"
+
+    - name: Запустить сценарий на edge
+      ansible.builtin.command: ./deploy.sh --skip-previous
+      args:
+        chdir: "{{ root_dir }}/{{ stage }}/infra/edge"
+      register: stage_result
+
+    - name: Вывести результаты
+      ansible.builtin.debug:
+        var: stage_result.stdout_lines

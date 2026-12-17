@@ -1,0 +1,48 @@
+---
+- name: Установить Prefect в отдельное окружение на edge
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    venv: "{{ lookup('env', 'HOME') }}/.venvs/idp-hw5"
+  tasks:
+    - name: Проверить наличие pip в окружении
+      ansible.builtin.stat:
+        path: "{{ venv }}/bin/pip"
+      register: pip_bin
+
+    - name: Создать окружение без обновления системного Python
+      when: not pip_bin.stat.exists
+      block:
+        - name: Получить пакет pip для виртуальных окружений Ubuntu
+          become: true
+          ansible.builtin.apt:
+            name: python3-pip-whl
+            state: present
+            cache_valid_time: 86400
+        - name: Установить pip только в окружение ДЗ5
+          ansible.builtin.shell: |
+            set -eu
+            python3 -m venv --without-pip "{{ venv }}"
+            set -- /usr/share/python-wheels/pip-*.whl
+            PYTHONPATH="$1" "{{ venv }}/bin/python" -m pip install --no-index --ignore-installed "$1"
+
+    - name: Установить Prefect
+      ansible.builtin.command: "{{ venv }}/bin/python -m pip install --disable-pip-version-check prefect==3.9.8"
+      register: installation
+      changed_when: "'Successfully installed' in installation.stdout"
+
+- name: Доставить задание Spark на nn
+  hosts: namenode
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../../../hw4/infra/edge/group_vars/all.yml
+  tasks:
+    - name: Скопировать преобразование по дням
+      ansible.builtin.copy:
+        src: hw5.py
+        dest: "{{ spark_base }}/hw5.py"
+        owner: root
+        group: hadoop
+        mode: "0640"

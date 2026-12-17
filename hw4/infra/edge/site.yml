@@ -1,0 +1,96 @@
+---
+- name: Подготовить Java 17 для контейнеров YARN и драйвера
+  hosts: hdfs
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Установить JDK
+      ansible.builtin.apt:
+        name: openjdk-17-jdk-headless
+        state: present
+        cache_valid_time: 86400
+
+    - name: Проверить Java и Python на каждой VM
+      ansible.builtin.shell: |
+        set -e
+        {{ spark_java_home }}/bin/java -version
+        /usr/bin/python3 -c 'import sys; assert sys.version_info >= (3, 9)'
+      changed_when: false
+
+- name: Настроить Spark на nn и записать результат в Hive
+  hosts: namenode
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../../../hw1/infra/edge/group_vars/all.yml
+    - ../../../hw3/infra/edge/group_vars/all.yml
+  tasks:
+    - name: Проверить наличие Spark
+      ansible.builtin.stat:
+        path: "{{ spark_home }}/bin/spark-submit"
+      register: spark_submit
+
+    - name: Установить Spark с проверкой SHA-512
+      when: not spark_submit.stat.exists
+      block:
+        - name: Скачать архив
+          ansible.builtin.get_url:
+            url: "{{ spark_url }}"
+            dest: "/opt/{{ spark_dist }}.tgz"
+            checksum: "sha512:{{ spark_url }}.sha512"
+            timeout: 180
+            mode: "0644"
+
+        - name: Распаковать Spark
+          ansible.builtin.unarchive:
+            src: "/opt/{{ spark_dist }}.tgz"
+            dest: /opt
+            remote_src: true
+            owner: root
+            group: root
+
+    - name: Создать рабочие каталоги
+      ansible.builtin.file:
+        path: "{{ spark_base }}/{{ item }}"
+        state: directory
+        owner: hdfs
+        group: hadoop
+        mode: "0750"
+      loop: ["", tmp, ivy]
+
+    - name: Настроить отдельное окружение Spark и доступ к Metastore
+      ansible.builtin.template:
+        src: "{{ item.src }}.j2"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: hadoop
+        mode: "0640"
+        backup: true
+      loop:
+        - { src: env.sh, dest: "{{ spark_base }}/env.sh" }
+        - { src: hive-site.xml, dest: "{{ spark_home }}/conf/hive-site.xml" }
+        - { src: spark-defaults.conf, dest: "{{ spark_home }}/conf/spark-defaults.conf" }
+
+    - name: Скопировать задание и сценарии проверки
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ spark_base }}/{{ item }}"
+        owner: root
+        group: hadoop
+        mode: "0750"
+      loop: [hw4.py, run-spark.sh, check-hive.sh]
+
+    - name: Запустить Spark под управлением YARN
+      become_user: hdfs
+      ansible.builtin.command: "{{ spark_base }}/run-spark.sh hw4"
+      register: execution
+
+    - name: Прочитать результат через Beeline
+      become_user: hdfs
+      ansible.builtin.command: "{{ spark_base }}/check-hive.sh hw4"
+      register: verification
+      changed_when: false
+
+    - ansible.builtin.debug:
+        msg: "{{ execution.stdout_lines + verification.stdout_lines }}"

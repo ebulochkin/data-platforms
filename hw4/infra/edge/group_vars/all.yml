@@ -1,0 +1,8 @@
+---
+spark_version: "4.0.3"
+spark_dist: "spark-{{ spark_version }}-bin-hadoop3"
+spark_home: "/opt/{{ spark_dist }}"
+spark_base: /var/lib/hadoop/spark
+spark_java_home: /usr/lib/jvm/java-17-openjdk-amd64
+spark_fs: "hdfs://{{ namenode_ip }}:{{ namenode_rpc_port }}"
+spark_url: "https://archive.apache.org/dist/spark/spark-{{ spark_version }}/{{ spark_dist }}.tgz"
